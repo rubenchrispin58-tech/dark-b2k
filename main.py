@@ -9,7 +9,8 @@ from prompts import SYSTEM_PROMPT, nettoyer
 app = FastAPI()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-MODEL = os.getenv("MODEL", "llama-3.3-70b-versatile")
+MODEL = os.getenv("MODEL", "openai/gpt-oss-20b")
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "600"))
 client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 class Question(BaseModel):
@@ -26,7 +27,7 @@ def ask_ia(message: str) -> str:
                 {"role": "user", "content": message},
             ],
             temperature=0.7,
-            max_tokens=1024,
+            max_tokens=MAX_TOKENS,
         )
         return nettoyer(r.choices[0].message.content or "")
     except Exception as e:
