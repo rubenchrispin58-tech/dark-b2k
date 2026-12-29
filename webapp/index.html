@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>H4CK-BOT</title>
+<style>
+  body{margin:0;font-family:monospace;background:#0d1117;color:#e6edf3}
+  header{padding:16px;text-align:center;border-bottom:1px solid #30363d;color:#58a6ff;font-size:22px}
+  #chat{max-width:800px;margin:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .msg{padding:12px;border-radius:8px;white-space:pre-wrap}
+  .user{background:#1f6feb;align-self:flex-end;max-width:80%}
+  .bot{background:#161b22;border:1px solid #30363d;max-width:90%}
+  form{position:sticky;bottom:0;display:flex;gap:8px;padding:12px;background:#0d1117;border-top:1px solid #30363d}
+  input{flex:1;padding:10px;border-radius:8px;border:1px solid #30363d;background:#161b22;color:#e6edf3}
+  button{padding:10px 18px;border:0;border-radius:8px;background:#238636;color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<header>💻 H4CK-BOT – IA code &amp; hacking</header>
+<div id="chat"></div>
+<form id="f">
+  <input id="q" placeholder="Pose ta question de code / hacking..." autocomplete="off"/>
+  <button>Envoyer</button>
+</form>
+<script>
+const chat=document.getElementById('chat'),f=document.getElementById('f'),q=document.getElementById('q');
+function add(txt,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=txt;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+f.onsubmit=async e=>{
+  e.preventDefault();const t=q.value.trim();if(!t)return;
+  add(t,'user');q.value='';add('…','bot');
+  try{
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t})});
+    const d=await r.json();
+    chat.lastChild.textContent=d.reply||'Erreur';
+  }catch(err){
+    chat.lastChild.textContent='Erreur réseau : '+err.message;
+  }
+};
+</script>
+</body>
+</html>
