@@ -1,53 +1,60 @@
 import os
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from groq import Groq
 from prompts import SYSTEM_PROMPT, nettoyer
 
 app = FastAPI()
 
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
-MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+MODEL = os.getenv("MODEL", "llama-3.3-70b-versatile")
+client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 class Question(BaseModel):
     message: str
-    image_base64: str | None = None
 
-@app.post("/api/ask")
-async def api_ask(q: Question):
-    if not OPENROUTER_API_KEY:
-        return {"reply": "Erreur : OPENROUTER_API_KEY manquante sur Render."}
-
-    content = [{"type": "text", "text": q.message}]
-    if q.image_base64:
-        content.append({
-            "type": "image_url",
-            "image_url": {"url": q.image_base64},
-        })
-
-    headers = {
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "model": MODEL,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": content},
-        ],
-        "temperature": 0.5,
-        "max_tokens": 1500,
-    }
-
+def ask_ia(message: str) -> str:
+    if client is None:
+        return "Erreur : GROQ_API_KEY manquante sur Render."
     try:
-        async with httpx.AsyncClient(timeout=45) as client:
-            r = await client.post("https://openrouter.ai/api/v1/chat/completions", headers=headers, json=payload)
-            r.raise_for_status()
-            data = r.json()
-            reply = data["choices"][0]["message"]["content"]
-            return {"reply": nettoyer(reply or "")}
+        r = client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": message},
+            ],
+            temperature=0.7,
+            max_tokens=1024,
+        )
+        return nettoyer(r.choices[0].message.content or "")
     except Exception as e:
-        return {"reply": f"Erreur OpenRouter : {e}"}
+        return f"Erreur Groq : {e}"
 
+# ---------- API pour le site web ----------
+@app.post("/api/ask")
+def api_ask(q: Question):
+    return {"reply": ask_ia(q.message)}
+
+# ---------- API pour Telegram Webhook ----------
+@app.post("/telegram")
+async def telegram_webhook(request: Request):
+    token = os.getenv("TELEGRAM_TOKEN")
+    if not token:
+        return {"ok": False, "error": "TELEGRAM_TOKEN manquant"}
+    data = await request.json()
+    msg = data.get("message", {})
+    text = msg.get("text")
+    chat_id = msg.get("chat", {}).get("id")
+    if text and chat_id:
+        reponse = ask_ia(text)
+        async with httpx.AsyncClient(timeout=30) as c:
+            await c.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": chat_id, "text": reponse},
+            )
+    return {"ok": True}
+
+# ---------- Servir le site ----------
 app.mount("/", StaticFiles(directory="webapp", html=True), name="web")
