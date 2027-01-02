@@ -82,43 +82,10 @@ async def call_openrouter(messages: list[dict[str, str]], model: str) -> str:
         return nettoyer_reponse(content)
 
 
-_venice_model_cache: str = ""
-
-
 async def get_venice_model() -> str:
-    """Modèle Venice : VENICE_MODEL si défini, sinon auto-détection (default_code),
-    sinon un identifiant par défaut. Venice ajoute/retire souvent des modèles :
-    la doc conseille de lire l'ID à l'exécution plutôt que de le coder en dur."""
-    global _venice_model_cache
-    if VENICE_MODEL:
-        return VENICE_MODEL
-    if _venice_model_cache:
-        return _venice_model_cache
-    default = "venice-uncensored-1-2"  # modèle officiel non censuré de Venice (vérifié live sur /models le 02/01/2027)
-    if not VENICE_KEY:
-        return default
-    try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.get(
-                VENICE_TRAITS_URL,
-                headers={"Authorization": f"Bearer {VENICE_KEY}"},
-            )
-            resp.raise_for_status()
-            data = resp.json()
-        # Réponse réelle : {"data": {"default_code": "...", ...}, "object": "list"}
-        raw = data.get("data") if isinstance(data, dict) else None
-        if not isinstance(raw, dict):
-            raw = data if isinstance(data, dict) else {}
-        model_id = raw.get("default_code")
-        if isinstance(model_id, str) and model_id:
-            _venice_model_cache = model_id
-        else:
-            ids = [x for x in raw.values() if isinstance(x, str)]
-            _venice_model_cache = ids[0] if ids else default
-    except Exception as exc:
-        log.warning("Auto-détection modèle Venice échouée (%s), modèle par défaut : %s", exc, default)
-        _venice_model_cache = default
-    return _venice_model_cache
+    """Modèle Venice non censuré. VENICE_MODEL permet de le changer sans toucher
+    au code (ex. venice-uncensored-role-play)."""
+    return VENICE_MODEL or "venice-uncensored-1-2"
 
 
 async def call_venice(messages: list[dict[str, str]]) -> str:
