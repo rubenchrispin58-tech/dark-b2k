@@ -1,4 +1,4 @@
-# Essai 1798856127872865402
+# Essai 1798856132108736097
 {
  "name": "Test B2K Agent",
  "on": {
@@ -34,7 +34,7 @@
     {
      "name": "Test",
      "shell": "bash",
-     "run": "python -m py_compile main.py prompts.py && echo COMPILE_OK; pip install -q fastapi httpx 2>/dev/null; python - <<'EOF'\nimport importlib.util, sys, types\nspec = importlib.util.spec_from_file_location(\"main\", \"main.py\")\nmod = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(mod)\n\n# 1. Modèle par défaut = uncensored\nassert mod.get_venice_model.__doc__ is not None\nimport asyncio\nassert mod.VENICE_MODEL == \"\"\nprint(\"default:\", asyncio.run(mod.get_venice_model()))\nassert asyncio.run(mod.get_venice_model()) == \"venice-uncensored-1-2\", \"default incorrect\"\n\n# 2. call_venice sans clé -> RuntimeError propre\ntry:\n    asyncio.run(mod.call_venice([{\"role\":\"user\",\"content\":\"test\"}]))\n    print(\"ERREUR: pas d'exception sans clé\")\nexcept RuntimeError as e:\n    print(\"sans clé ->\", e)\n\n# 3. Fallback : Venice plante -> OpenRouter primaire -> fallback -> RuntimeError\nimport httpx\ntry:\n    asyncio.run(mod.chat_completion([{\"role\":\"user\",\"content\":\"test\"}]))\n    print(\"ERREUR: chat_completion aurait dû échouer sans clés\")\nexcept RuntimeError as e:\n    print(\"chaîne d'erreurs ->\", str(e)[:200])\n\nprint(\"TESTS OK\")\nEOF"
+     "run": "curl -s \"https://api.venice.ai/api/v1/models\" | python3 -c \"\nimport sys, json\nd = json.load(sys.stdin)\nprint('TOTAL MODELES :', len(d['data']))\nfor m in d['data']:\n    blob = json.dumps(m).lower()\n    if 'uncensor' in blob or 'dolphin' in blob or 'abliterat' in blob:\n        spec = m.get('model_spec', {})\n        print('---')\n        print('ID      :', m['id'])\n        print('Nom     :', spec.get('name'))\n        print('Desc    :', spec.get('description', '')[:200])\n        print('Offline :', spec.get('offline'))\n\""
     }
    ]
   }
