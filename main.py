@@ -21,6 +21,12 @@ APP_URL = os.environ.get("APP_URL", "").rstrip("/")
 MODEL_PRIMARY = os.environ.get("MODEL_PRIMARY", "openrouter/free")
 MODEL_FALLBACK = os.environ.get("MODEL_FALLBACK", "openrouter/free")
 
+# Venice.ai (compatible OpenAI). Clé à créer sur venice.ai/settings/api,
+# stockée dans Render sous VENICE_API_KEY.
+VENICE_KEY = os.environ.get("VENICE_API_KEY", "")
+VENICE_MODEL = os.environ.get("VENICE_MODEL", "")  # vide = auto-détection via /models/traits
+VENICE_URL = "https://api.venice.ai/api/v1/chat/completions"
+
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 TG_API = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}" if TELEGRAM_TOKEN else ""
 
@@ -76,13 +82,54 @@ async def call_openrouter(messages: list[dict[str, str]], model: str) -> str:
         return nettoyer_reponse(content)
 
 
+async def get_venice_model() -> str:
+    """Modèle Venice non censuré. VENICE_MODEL permet de le changer sans toucher
+    au code (ex. venice-uncensored-role-play)."""
+    return VENICE_MODEL or "venice-uncensored-1-2"
+
+
+async def call_venice(messages: list[dict[str, str]]) -> str:
+    if not VENICE_KEY:
+        raise RuntimeError("VENICE_API_KEY manquante")
+    model = await get_venice_model()
+    headers = {
+        "Authorization": f"Bearer {VENICE_KEY}",
+        "Content-Type": "application/json",
+    }
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.45,
+        "top_p": 0.95,
+        "max_tokens": 3000,
+    }
+    async with httpx.AsyncClient(timeout=90) as client:
+        resp = await client.post(VENICE_URL, headers=headers, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+        content = data["choices"][0]["message"]["content"] or ""
+        return nettoyer_reponse(content)
+
+
 async def chat_completion(history: list[dict[str, str]]) -> str:
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] + compact_history(history)
+    erreurs: list[str] = []
+    if VENICE_KEY:
+        try:
+            return await call_venice(messages)
+        except Exception as exc:
+            erreurs.append(f"venice: {exc}")
+            log.warning("Venice failed (%s), fallback -> %s", exc, MODEL_PRIMARY)
     try:
         return await call_openrouter(messages, MODEL_PRIMARY)
     except Exception as exc:
+        erreurs.append(f"primary: {exc}")
         log.warning("Primary model failed (%s), fallback -> %s", exc, MODEL_FALLBACK)
+    try:
         return await call_openrouter(messages, MODEL_FALLBACK)
+    except Exception as exc:
+        erreurs.append(f"fallback: {exc}")
+        raise RuntimeError("Tous les modèles ont échoué | " + " | ".join(erreurs)) from exc
 
 
 @app.get("/")
@@ -95,6 +142,7 @@ async def health():
     return {
         "ok": True,
         "model_primary": MODEL_PRIMARY,
+        "venice_configured": bool(VENICE_KEY),
         "telegram_configured": bool(TELEGRAM_TOKEN),
     }
 
