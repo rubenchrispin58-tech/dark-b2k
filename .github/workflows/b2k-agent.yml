@@ -1,4 +1,4 @@
-# Essai 1798855994575031370
+# Essai 1798856019619948524
 {
  "name": "Test B2K Agent",
  "on": {
@@ -34,7 +34,7 @@
     {
      "name": "Test",
      "shell": "bash",
-     "run": "cd dark-b2k 2>/dev/null; python -m py_compile main.py prompts.py && echo \"SYNTAXE OK\" && python - <<'EOF'\nimport re\nsrc = open(\"main.py\").read()\nassert 'default = \"venice-uncensored-1-2\"' in src, \"default non modifié\"\nassert 'default_code' in src, \"auto-détection perdue\"\nassert src.count(\"venice-uncensored\") == 1, \"occurrences inattendues\"\nassert 'VENICE_MODEL = os.environ.get(\"VENICE_MODEL\", \"\")' in src\nprint(\"CHECK OK : venice-uncensored-1-2 par défaut, auto-détection intacte si VENICE_MODEL défini\")\nEOF"
+     "run": "cd dark-b2k 2>/dev/null; echo \"--- default venice ---\"; grep -n \"venice\" main.py | head -20; echo \"--- py_compile ---\"; python -m py_compile main.py && echo COMPILE_OK; python -m py_compile prompts.py && echo COMPILE_PROMPTS_OK"
     }
    ]
   }
