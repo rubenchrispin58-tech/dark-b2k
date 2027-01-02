@@ -1,0 +1,42 @@
+# Essai 1798855881283376164
+{
+ "name": "Test B2K Agent",
+ "on": {
+  "push": {
+   "branches": [
+    "b2k-agent"
+   ],
+   "paths": [
+    ".github/workflows/b2k-agent.yml"
+   ]
+  }
+ },
+ "permissions": {
+  "contents": "read"
+ },
+ "jobs": {
+  "test": {
+   "runs-on": "ubuntu-latest",
+   "timeout-minutes": 5,
+   "steps": [
+    {
+     "uses": "actions/checkout@v4",
+     "with": {
+      "persist-credentials": false
+     }
+    },
+    {
+     "uses": "actions/setup-python@v5",
+     "with": {
+      "python-version": "3.12"
+     }
+    },
+    {
+     "name": "Test",
+     "shell": "bash",
+     "run": "curl -s https://api.venice.ai/api/v1/models | python3 -c \"\nimport json,sys\ndata=json.load(sys.stdin)['data']\nfor m in data:\n    if m.get('type')=='text':\n        name=m.get('model_spec',{}).get('name','')\n        if 'uncens' in m['id'].lower() or 'uncens' in name.lower() or 'mistress' in m['id'].lower():\n            print(m['id'],'|',name)\n\""
+    }
+   ]
+  }
+ }
+}
