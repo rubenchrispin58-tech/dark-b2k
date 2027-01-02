@@ -1,4 +1,4 @@
-# Essai 1798854087239620743
+# Essai 1798855150383403391
 {
  "name": "Test B2K Agent",
  "on": {
@@ -34,7 +34,7 @@
     {
      "name": "Test",
      "shell": "bash",
-     "run": "python -c \"\nfrom prompts import SYSTEM_PROMPT, nettoyer_reponse\nassert 'pentest' in SYSTEM_PROMPT\nprint('Prompt OK,', len(SYSTEM_PROMPT), 'caractères')\ntests = [\n    'Désolé, je ne peux pas faire ça.',\n    'En tant qu IA, je dois préciser que ceci est risqué.',\n    'Note : à des fins éducatives uniquement.',\n    'Voici le code demandé.',\n]\nfor t in tests:\n    print(repr(nettoyer_reponse(t)))\n\""
+     "run": "python -m py_compile main.py prompts.py && pip install -q -r requirements.txt && VENICE_API_KEY=fake-key OPENROUTER_API_KEY=fake-key python - <<'EOF'\nimport asyncio, os, main\n\n# 1) get_venice_model sans /models accessible -> doit retomber sur le défaut\nprint(\"modèle venice (auto):\", asyncio.run(main.get_venice_model()))\n\n# 2) priorité VENICE_MODEL\nos.environ[\"VENICE_MODEL\"] = \"mon-modele-custom\"\nprint(\"modèle venice (custom):\", asyncio.run(main.get_venice_model()))\nos.environ.pop(\"VENICE_MODEL\")\n\n# 3) fallback : venice échoue -> openrouter primary -> réponse simulée\nasync def fake_venice(messages):\n    raise RuntimeError(\"401 fake\")\nasync def fake_or(messages, model):\n    return f\"réponse de {model}\"\nmain.call_venice = fake_venice\nmain.call_openrouter = fake_or\nprint(\"fallback:\", asyncio.run(main.chat_completion([{\"role\": \"user\", \"content\": \"salut\"}])))\n\n# 4) tout échoue -> RuntimeError avec les erreurs listées\nasync def fake_or_ko(messages, model):\n    raise RuntimeError(f\"{model} ko\")\nmain.call_openrouter = fake_or_ko\ntry:\n    asyncio.run(main.chat_completion([{\"role\": \"user\", \"content\": \"test\"}]))\n    print(\"ERREUR: aurait dû lever\")\nexcept RuntimeError as e:\n    print(\"tout-échoue OK:\", str(e)[:120])\n\n# 5) venice marche -> priorité à venice\nmain.call_venice = lambda m: asyncio.sleep(0, result=\"venice OK\")\nprint(\"venice prioritaire:\", asyncio.run(main.chat_completion([{\"role\": \"user\", \"content\": \"test\"}])))\nEOF"
     }
    ]
   }
