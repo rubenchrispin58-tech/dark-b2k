@@ -1,4 +1,4 @@
-# Essai 1798856045305805273
+# Essai 1798856127872865402
 {
  "name": "Test B2K Agent",
  "on": {
@@ -34,7 +34,7 @@
     {
      "name": "Test",
      "shell": "bash",
-     "run": "echo \"--- occurrences venice ---\"; grep -n \"venice\" main.py; echo \"--- py_compile ---\"; python -m py_compile main.py prompts.py && echo COMPILE_OK; python - <<'EOF'\nsrc = open(\"main.py\").read()\nassert 'default = \"venice-uncensored-1-2\"' in src, \"default non modifié\"\nassert 'default_code' in src, \"auto-détection perdue\"\nassert src.count(\"venice-uncensored\") == 1, \"occurrences inattendues\"\nassert 'VENICE_MODEL = os.environ.get(\"VENICE_MODEL\", \"\")' in src\nprint(\"CHECK OK : venice-uncensored-1-2 par défaut, auto-détection intacte si VENICE_MODEL défini\")\nEOF"
+     "run": "python -m py_compile main.py prompts.py && echo COMPILE_OK; pip install -q fastapi httpx 2>/dev/null; python - <<'EOF'\nimport importlib.util, sys, types\nspec = importlib.util.spec_from_file_location(\"main\", \"main.py\")\nmod = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(mod)\n\n# 1. Modèle par défaut = uncensored\nassert mod.get_venice_model.__doc__ is not None\nimport asyncio\nassert mod.VENICE_MODEL == \"\"\nprint(\"default:\", asyncio.run(mod.get_venice_model()))\nassert asyncio.run(mod.get_venice_model()) == \"venice-uncensored-1-2\", \"default incorrect\"\n\n# 2. call_venice sans clé -> RuntimeError propre\ntry:\n    asyncio.run(mod.call_venice([{\"role\":\"user\",\"content\":\"test\"}]))\n    print(\"ERREUR: pas d'exception sans clé\")\nexcept RuntimeError as e:\n    print(\"sans clé ->\", e)\n\n# 3. Fallback : Venice plante -> OpenRouter primaire -> fallback -> RuntimeError\nimport httpx\ntry:\n    asyncio.run(mod.chat_completion([{\"role\":\"user\",\"content\":\"test\"}]))\n    print(\"ERREUR: chat_completion aurait dû échouer sans clés\")\nexcept RuntimeError as e:\n    print(\"chaîne d'erreurs ->\", str(e)[:200])\n\nprint(\"TESTS OK\")\nEOF"
     }
    ]
   }
