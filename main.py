@@ -102,22 +102,20 @@ async def get_venice_model() -> str:
         async with httpx.AsyncClient(timeout=30) as client:
             resp = await client.get(
                 VENICE_TRAITS_URL,
-                params={"type": "default_code"},
                 headers={"Authorization": f"Bearer {VENICE_KEY}"},
             )
             resp.raise_for_status()
             data = resp.json()
-        traits = data.get("traits") if isinstance(data, dict) else None
-        raw = traits.get("default_code") if isinstance(traits, dict) else data
-        if isinstance(raw, str):
-            ids = [raw]
-        elif isinstance(raw, (list, tuple)):
-            ids = [x for x in raw if isinstance(x, str)]
-        elif isinstance(raw, dict):
-            ids = [x for x in raw.values() if isinstance(x, str)]
+        # Réponse réelle : {"data": {"default_code": "...", ...}, "object": "list"}
+        raw = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(raw, dict):
+            raw = data if isinstance(data, dict) else {}
+        model_id = raw.get("default_code")
+        if isinstance(model_id, str) and model_id:
+            _venice_model_cache = model_id
         else:
-            ids = []
-        _venice_model_cache = ids[0] if ids else default
+            ids = [x for x in raw.values() if isinstance(x, str)]
+            _venice_model_cache = ids[0] if ids else default
     except Exception as exc:
         log.warning("Auto-détection modèle Venice échouée (%s), modèle par défaut : %s", exc, default)
         _venice_model_cache = default
