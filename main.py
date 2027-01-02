@@ -95,7 +95,7 @@ async def get_venice_model() -> str:
         return VENICE_MODEL
     if _venice_model_cache:
         return _venice_model_cache
-    default = "z-ai-glm-5-4"  # GLM 5.4, bon pour le code (doc Venice, 02/01/2027)
+    default = "venice-uncensored-1-2"  # modèle officiel non censuré de Venice (vérifié live sur /models le 02/01/2027)
     if not VENICE_KEY:
         return default
     try:
