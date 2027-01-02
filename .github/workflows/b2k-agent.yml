@@ -1,4 +1,4 @@
-# Essai 1798855881283376164
+# Essai 1798855935451341837
 {
  "name": "Test B2K Agent",
  "on": {
@@ -34,7 +34,7 @@
     {
      "name": "Test",
      "shell": "bash",
-     "run": "curl -s https://api.venice.ai/api/v1/models | python3 -c \"\nimport json,sys\ndata=json.load(sys.stdin)['data']\nfor m in data:\n    if m.get('type')=='text':\n        name=m.get('model_spec',{}).get('name','')\n        if 'uncens' in m['id'].lower() or 'uncens' in name.lower() or 'mistress' in m['id'].lower():\n            print(m['id'],'|',name)\n\""
+     "run": "curl -s \"https://api.venice.ai/api/v1/models\" | grep -o '\"id\":\"[^\"]*\"' | sort -u"
     }
    ]
   }
