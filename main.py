@@ -26,7 +26,6 @@ MODEL_FALLBACK = os.environ.get("MODEL_FALLBACK", "openrouter/free")
 VENICE_KEY = os.environ.get("VENICE_API_KEY", "")
 VENICE_MODEL = os.environ.get("VENICE_MODEL", "")  # vide = auto-détection via /models/traits
 VENICE_URL = "https://api.venice.ai/api/v1/chat/completions"
-VENICE_TRAITS_URL = "https://api.venice.ai/api/v1/models/traits"
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 TG_API = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}" if TELEGRAM_TOKEN else ""
